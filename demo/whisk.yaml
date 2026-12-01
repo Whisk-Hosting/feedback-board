@@ -11,6 +11,7 @@ routes:
   # needs a key, which the guest makes under Manage > Settings.
   public: ["/", "/**", "/api/**"]
   challenge: ["/posts", "/posts/**", "/comments/**", "/entries", "/entries/**", "/manage/**", "/me", "/demo/**"]
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
 
 health:
   path: /health
