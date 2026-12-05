@@ -1,4 +1,3 @@
-// The changelog: what shipped, newest first, each entry linked to the ideas it delivers.
 import { html, raw } from "hono/html";
 import { markdown } from "../markdown.js";
 import { canModerate, isTeam, labelText, LABELS, longDate, type Entry, type Label, type Post, type Viewer } from "../model.js";
@@ -42,7 +41,6 @@ export const entryPage = (s: Settings, v: Viewer, e: Entry, posts: readonly Post
 
 export type EntryForm = { title: string; body: string; label: Label; posts: readonly number[] };
 
-// The editor. Linking ideas is the point: publishing marks them shipped and emails their voters.
 export const entryForm = (o: { entry?: Entry; values: EntryForm; candidates: readonly Post[]; error?: string }) => html`
 <div class="wrap narrow">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/changelog">${icon.left} Changelog</a></nav>

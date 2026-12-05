@@ -1,4 +1,3 @@
-// One idea: reading it, posting one, voting, commenting, and the staff tools.
 import type { Context, Hono } from "hono";
 import { addComment, changeStatus, merge, postIdea, remember, voteFor } from "../actions.js";
 import { asSystem } from "../db.js";
@@ -49,7 +48,6 @@ const showIdea = async (c: Context, error?: string) => {
   );
 };
 
-// The idea a staff action is about, or the reason there isn't one to act on.
 const staffPost = async (c: Context) => {
   const v = viewer(c);
   if (!canModerate(v)) return { fail: forbidden(c) };
@@ -98,7 +96,6 @@ export const ideaRoutes = (app: Hono) => {
     return c.redirect(`/p/${post.id}?ok=saved`);
   });
 
-  // A vote toggles. The script asks for JSON; a plain form gets the page back.
   app.post("/posts/:id/vote", async (c) => {
     const v = viewer(c);
     if (!canVote(v)) return signIn(c, `/p/${idParam(c)}`);
@@ -154,8 +151,6 @@ export const ideaRoutes = (app: Hono) => {
     return c.redirect(`/p/${comment.post_id}#c${comment.id}`);
   });
 
-  // ----- Staff -----
-
   app.post("/posts/:id/status", async (c) => {
     const r = await staffPost(c);
     if ("fail" in r) return r.fail;
@@ -192,8 +187,6 @@ export const ideaRoutes = (app: Hono) => {
     return c.redirect(back(f.back, "/?ok=deleted"));
   });
 
-  // Staff add a vote for a customer who asked on a call or by email. When that customer signs in
-  // with the same email, the vote becomes theirs (store.rememberPerson).
   app.post("/posts/:id/vote-for", async (c) => {
     const r = await staffPost(c);
     if ("fail" in r) return r.fail;
@@ -204,7 +197,6 @@ export const ideaRoutes = (app: Hono) => {
     return c.redirect(`/p/${r.post.id}?ok=voted`);
   });
 
-  // Merging a duplicate: its voters and author vote for the other idea, and it closes.
   app.post("/posts/:id/merge", async (c) => {
     const r = await staffPost(c);
     if ("fail" in r) return r.fail;

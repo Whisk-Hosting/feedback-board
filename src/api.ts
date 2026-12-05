@@ -1,7 +1,3 @@
-// /api/v1: everything staff do on the board's pages, for scripts and AI agents. Each call carries
-// a key an admin made under Manage > Settings > API keys. Requests are read in apiModel.ts; the
-// changes go through actions.ts, the same code the pages use, so they send the same emails.
-// Errors are {"error": {code, message, fix}}. Lists take ?limit= and ?offset=.
 import { Hono, type Context } from "hono";
 import * as actions from "./actions.js";
 import {
@@ -37,7 +33,6 @@ export const api = new Hono<Env>();
 
 const fail = (c: Context, e: ApiError) => c.json({ error: { code: e.code, message: e.message, fix: e.fix } }, e.status);
 
-// The endpoint list, open to anyone so an agent can find its way before it has a key.
 const endpoints = [
   "GET /api/v1/ideas?status=open|review|planned|progress|shipped|closed&category=id|slug&q=&sort=trending|top|new&limit=&offset=",
   "POST /api/v1/ideas {title, details?, category_id?, author_email?, author_name?}",
@@ -75,7 +70,7 @@ api.get("/", (c) =>
 
 api.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
-  // doctor: allow W092 the API is called by scripts with a key made in Settings, not by people the platform signs in
+  // doctor: allow W092
   const raw = keyFrom({ authorization: c.req.header("authorization"), xApiKey: c.req.header("x-api-key"), token: c.req.query("token") });
   const key = looksLikeKey(raw) ? await asSystem((tx) => store.keyFor(tx, raw)) : undefined;
   if (!key) return fail(c, errors.key);
@@ -86,7 +81,6 @@ api.use("*", async (c, next) => {
 const actor = (c: Context<Env>) => c.get("actor");
 const base = () => publicUrl();
 
-// body is the JSON object sent, or a failure saying it is not one.
 const body = async (c: Context): Promise<Result<Record<string, unknown>>> => {
   const b = await c.req.json().catch(() => undefined);
   return b && typeof b === "object" && !Array.isArray(b) ? { ok: true, value: b as Record<string, unknown> } : { ok: false, error: errors.json };
@@ -101,13 +95,10 @@ const ideaOut = async (id: number) => {
   return post ? ideaJson(post, catMap(cats), base()) : undefined;
 };
 
-// liveIdea is the idea in the path, or the failure: missing, or merged into another.
 const liveIdea = async (c: Context) => {
   const post = await asSystem((tx) => store.post(tx, idOf(c)));
   return !post ? ({ ok: false, error: errors.idea } as const) : post.merged_into ? ({ ok: false, error: errors.merged } as const) : ({ ok: true, value: post } as const);
 };
-
-// ----- Ideas -----
 
 api.get("/ideas", async (c) => {
   const p = pageOf(c);
@@ -175,8 +166,6 @@ api.post("/ideas/:id/merge", async (c) => {
   return c.json({ merged: await ideaOut(post.value.id), into: await ideaOut(into.id) });
 });
 
-// ----- Comments -----
-
 api.get("/ideas/:id/comments", async (c) => {
   const p = pageOf(c);
   if (!p.ok) return fail(c, p.error);
@@ -223,8 +212,6 @@ api.delete("/comments/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// ----- Votes -----
-
 api.get("/ideas/:id/votes", async (c) => {
   const p = pageOf(c);
   if (!p.ok) return fail(c, p.error);
@@ -244,8 +231,6 @@ api.post("/ideas/:id/votes", async (c) => {
   const voter = await actions.voteFor(actor(c), post.value, input.value.email, input.value.name);
   return c.json({ voter: { id: voter.userId, email: voter.email, name: voter.name }, idea: await ideaOut(post.value.id) }, 201);
 });
-
-// ----- Categories -----
 
 api.get("/categories", async (c) => {
   const p = pageOf(c);
@@ -287,15 +272,11 @@ api.delete("/categories/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// ----- Roadmap -----
-
 api.get("/roadmap", async (c) => {
   const [cats, posts] = await asSystem(async (tx) => [await store.categories(tx), await store.allPosts(tx)] as const);
   const byId = catMap(cats);
   return c.json({ columns: roadmap(posts, new Date()).map((col) => ({ status: col.status, ideas: col.posts.map((p) => ideaJson(p, byId, base())) })) });
 });
-
-// ----- Changelog -----
 
 const entryIn = async (c: Context) => {
   const ref = c.req.param("id") ?? "";
@@ -307,7 +288,6 @@ const postIdsOf = async (ids: readonly number[]) => {
 };
 const entryOut = async (e: Entry) => entryJson(e, (await postIdsOf([e.id]))(e.id), base());
 
-// unknownIdeas are the ids in post_ids that are not ideas on the board.
 const unknownIdeas = async (ids: readonly number[]) => {
   const found = new Set((await asSystem((tx) => store.postsByIds(tx, ids))).map((p) => p.id));
   return ids.filter((id) => !found.has(id));
@@ -323,7 +303,7 @@ api.get("/changelog", async (c) => {
   return c.json({ entries: found.items.map((e) => entryJson(e, ids(e.id), base())), total: found.total, next_offset: found.next_offset });
 });
 
-// doctor: allow W099 every /api/v1 call needs a key made in Settings (the middleware above)
+// doctor: allow W099
 api.post("/changelog", async (c) => {
   const b = await body(c);
   if (!b.ok) return fail(c, b.error);
@@ -340,7 +320,7 @@ api.get("/changelog/:id", async (c) => {
   return entry ? c.json({ entry: await entryOut(entry) }) : fail(c, errors.entry);
 });
 
-// doctor: allow W099 every /api/v1 call needs a key made in Settings (the middleware above)
+// doctor: allow W099
 api.patch("/changelog/:id", async (c) => {
   const entry = await entryIn(c);
   if (!entry) return fail(c, errors.entry);
@@ -361,7 +341,7 @@ api.post("/changelog/:id/publish", async (c) => {
   return c.json({ entry: await entryOut(await actions.publishEntry(actor(c), entry)) });
 });
 
-// doctor: allow W099 every /api/v1 call needs a key made in Settings (the middleware above)
+// doctor: allow W099
 api.delete("/changelog/:id", async (c) => {
   const entry = await entryIn(c);
   if (!entry) return fail(c, errors.entry);

@@ -1,5 +1,3 @@
-// Ideas, comments and changelog entries are Markdown. Raw HTML is shown as text and links may
-// only go to http(s), mailto or a path, so nobody can run script in another person's browser.
 import { Marked, type Tokens } from "marked";
 
 export const escape = (s: string) =>

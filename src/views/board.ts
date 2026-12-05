@@ -1,4 +1,3 @@
-// The board, the roadmap and a person's own ideas.
 import { html } from "hono/html";
 import { canPost, longDate, plural, ROADMAP, signedIn, sortLabel, SORTS, statusLabel, STATUSES, type Category, type Entry, type Post, type Sort, type Status, type Viewer } from "../model.js";
 import type { Settings } from "../store.js";

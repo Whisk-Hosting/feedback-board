@@ -1,5 +1,3 @@
-// The little JavaScript the board uses. Every page works without it: votes and filters are
-// plain forms, and this makes them feel instant.
 export const js = String.raw`
 (() => {
   // post sends a form to the app. On a route under routes.challenge the edge answers 403

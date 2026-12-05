@@ -1,7 +1,3 @@
-// The changes the board makes, shared by the pages (routes/) and the API (api.ts), so both apply
-// the same rules and send the same emails. Each takes who is acting as a Viewer: a signed-in
-// person, the demo guest, or an API key acting as staff. Decisions stay in model.ts; this file
-// only loads rows, calls them, writes what they answer and hands email to events.ts.
 import { asSystem } from "./db.js";
 import { replyEmail, shippedEmail, statusEmail, type Mail } from "./emails.js";
 import { email } from "./events.js";
@@ -9,15 +5,11 @@ import { canModerate, displayName, mergeVotes, placeholderId, recipients, unique
 import * as store from "./store.js";
 import { publicUrl } from "./whisk.js";
 
-// remember keeps the signed-in person's email, so they can be told when their idea moves. A
-// customer held by email (customerByEmail) or an API key has nothing to remember.
 export const remember = (v: Viewer) =>
   v.userId && v.email && v.userId !== placeholderId(v.email)
     ? asSystem((tx) => store.rememberPerson(tx, { user_id: v.userId, email: v.email, name: v.name }, placeholderId(v.email))).then(() => undefined)
     : Promise.resolve();
 
-// customerByEmail is the customer with this email: the person who signed in with it, or one held
-// under "email:<address>" until they do (store.rememberPerson hands over what was done for them).
 export const customerByEmail = (address: string, name: string): Promise<Viewer> =>
   asSystem(async (tx) => {
     const known = await store.personByEmail(tx, address);
@@ -26,7 +18,6 @@ export const customerByEmail = (address: string, name: string): Promise<Viewer> 
     return { kind: "customer", userId, email: address, name: known?.name || name, admin: false };
   });
 
-// tell emails the people following an idea, built by make for each of them.
 const tell = async (kind: string, postId: number, actorId: string, make: (s: store.Settings, to: Person) => Mail) => {
   const [s, people] = await asSystem(async (tx) => {
     const ids = await store.followerIds(tx, postId);
@@ -35,14 +26,11 @@ const tell = async (kind: string, postId: number, actorId: string, make: (s: sto
   if (people.length) await email(kind, people.map((p) => make(s, p)));
 };
 
-// tellAuthor lets an idea's author know someone else commented on it.
 const tellAuthor = async (postId: number, authorId: string, from: Viewer, body: string) => {
   const [s, post, people] = await asSystem(async (tx) => [await store.settings(tx), await store.post(tx, postId), recipients(await store.people(tx, [authorId]), [authorId], from.userId)] as const);
   if (post && people.length) await email("reply", people.map((p) => replyEmail(s, publicUrl(), p, post, { name: displayName(from), team: false }, body)));
 };
 
-// postIdea adds an idea with its author's vote. Staff ideas always show; a customer's waits for
-// approval when the board asks for that.
 export const postIdea = async (v: Viewer, values: { title: string; body: string; category_id: number | null }) => {
   await remember(v);
   const s = await asSystem(store.settings);
@@ -56,8 +44,6 @@ export const postIdea = async (v: Viewer, values: { title: string; body: string;
   return { id, hidden };
 };
 
-// addComment adds a comment or a staff note. Followers hear when the team answers; the author
-// hears when someone else comments; staff notes stay inside.
 export const addComment = async (v: Viewer, post: Post, body: string, note: boolean) => {
   const team = canModerate(v);
   const internal = note && team;
@@ -72,8 +58,6 @@ export const addComment = async (v: Viewer, post: Post, body: string, note: bool
   return id;
 };
 
-// changeStatus moves an idea, writes the change into its activity, and emails its followers
-// when asked to.
 export const changeStatus = async (v: Viewer, post: Post, status: Status, note: string, notify: boolean) => {
   await remember(v);
   await asSystem(async (tx) => {
@@ -83,8 +67,6 @@ export const changeStatus = async (v: Viewer, post: Post, status: Status, note: 
   if (notify) await tell("status", post.id, v.userId, (s, to) => statusEmail(s, publicUrl(), to, post, status, note));
 };
 
-// voteFor adds a vote for a customer who asked on a call or by email. When that customer signs in
-// with the same email, the vote becomes theirs.
 export const voteFor = async (v: Viewer, post: Post, address: string, name: string) => {
   const customer = await customerByEmail(address, name);
   await asSystem(async (tx) => {
@@ -94,7 +76,6 @@ export const voteFor = async (v: Viewer, post: Post, address: string, name: stri
   return customer;
 };
 
-// merge closes a duplicate: its voters and author vote for the other idea instead.
 export const merge = (v: Viewer, post: Post, into: Post) =>
   asSystem(async (tx) => {
     const gained = mergeVotes({ author_id: post.author_id, voters: await store.voterIds(tx, post.id) }, await store.voterIds(tx, into.id));
@@ -105,7 +86,6 @@ export const merge = (v: Viewer, post: Post, into: Post) =>
     await store.recountVotes(tx, post.id);
   });
 
-// ship marks the entry's ideas shipped and emails their followers: one email per person.
 const ship = async (entry: Entry, actor: Viewer) => {
   const { s, posts, people } = await asSystem(async (tx) => {
     const ids = (await store.entryPostIds(tx, [entry.id])).map((r) => r.post_id);
@@ -126,7 +106,6 @@ const ship = async (entry: Entry, actor: Viewer) => {
 
 export type EntryValues = { title: string; body: string; label: Label; posts: readonly number[] };
 
-// createEntry adds a changelog entry; publishing it ships its ideas and emails their followers.
 export const createEntry = async (v: Viewer, values: EntryValues, publish: boolean) => {
   await remember(v);
   const entry = await asSystem(async (tx) => {
@@ -139,7 +118,6 @@ export const createEntry = async (v: Viewer, values: EntryValues, publish: boole
   return entry;
 };
 
-// saveEntry changes an entry, and publishes it when asked and not yet published.
 export const saveEntry = async (v: Viewer, entry: Entry, values: EntryValues, publish: boolean) => {
   const publishing = publish && !entry.published_at;
   const saved = await asSystem(async (tx) => {
@@ -152,7 +130,6 @@ export const saveEntry = async (v: Viewer, entry: Entry, values: EntryValues, pu
   return { entry: saved, published: publishing };
 };
 
-// publishEntry publishes a draft as it stands.
 export const publishEntry = async (v: Viewer, entry: Entry) => {
   if (entry.published_at) return entry;
   const saved = await asSystem(async (tx) => {

@@ -1,4 +1,3 @@
-// Public pages: the board, a category, the roadmap. And a person's own page.
 import type { Context, Hono } from "hono";
 import { asSystem } from "../db.js";
 import { filterPosts, isSort, isStatus, isTeam, roadmap, signedIn, similarPosts, sortPosts, statusCounts, statusLabel, canSeePost, type Category, type Status } from "../model.js";
@@ -48,7 +47,6 @@ export const boardRoutes = (app: Hono) => {
     return render(c, "Roadmap", roadmapPage(s, roadmap(posts.filter((p) => canSeePost(v, p)), new Date()), new Map(cats.map((x) => [x.id, x]))), { section: "roadmap" });
   });
 
-  // Ideas that look like the title someone is typing, for the new idea form.
   app.get("/similar", async (c) => {
     const v = viewer(c);
     const posts = (await as(c, store.allPosts)).filter((p) => canSeePost(v, p));

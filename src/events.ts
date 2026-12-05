@@ -1,7 +1,3 @@
-// Email to the people following an idea. Each message is written to the emails table first, then
-// handed to the platform queue, so a slow send never holds up a page and failures retry. Where no
-// queue runs (a preview, a local run) it is sent once in the background. In demo mode nothing is
-// sent: messages are recorded as skipped.
 import { asSystem } from "./db.js";
 import { demoOn } from "./demo.js";
 import type { Mail } from "./emails.js";
@@ -10,8 +6,6 @@ import { enqueue, isPreview, log, queueAvailable, whiskApi } from "./whisk.js";
 
 const runLater = (id: number) => void sendEmailNow(id).catch((err) => log.warn({ err: String(err), email_id: id }, "email failed"));
 
-// email records each message and queues it. Failures are logged, never thrown at the person who
-// made the change.
 export const email = async (kind: string, messages: readonly Mail[]) => {
   try {
     const ids = await asSystem((tx) => Promise.all(messages.map((m) => store.queueEmail(tx, { kind, ...m }))));
@@ -25,7 +19,6 @@ export const email = async (kind: string, messages: readonly Mail[]) => {
   }
 };
 
-// sendEmailNow sends one recorded message through Whisk email. It throws so the queue retries.
 export const sendEmailNow = async (id: number) => {
   const [e, s] = await asSystem(async (tx) => [await store.emailById(tx, id), await store.settings(tx)] as const);
   if (!e || e.status !== "pending") return;

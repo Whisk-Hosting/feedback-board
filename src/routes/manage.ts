@@ -1,4 +1,3 @@
-// Staff pages: hidden ideas, categories, settings, emails.
 import type { Context, Hono } from "hono";
 import { asSystem } from "../db.js";
 import { demoOn } from "../demo.js";
@@ -20,7 +19,6 @@ const validZone = (tz: string) => {
 };
 
 export const manageRoutes = (app: Hono) => {
-  // Every page and action here is for staff.
   app.use("/manage/*", async (c, next) => (canModerate(viewer(c)) ? next() : forbidden(c)));
   app.use("/manage", async (c, next) => (canModerate(viewer(c)) ? next() : forbidden(c)));
 
@@ -54,7 +52,6 @@ export const manageRoutes = (app: Hono) => {
       const i = cats.findIndex((x) => x.id === idParam(c));
       const j = up ? i - 1 : i + 1;
       if (i >= 0 && j >= 0 && j < cats.length) {
-        // Positions may repeat after deletes; renumber first so a swap always moves.
         await Promise.all(cats.map((x, n) => tx`update categories set position = ${n} where id = ${x.id}`));
         await store.swapCategories(tx, { ...cats[i]!, position: i }, { ...cats[j]!, position: j });
       }
@@ -67,7 +64,6 @@ export const manageRoutes = (app: Hono) => {
     return c.redirect("/manage/categories?ok=deleted");
   });
 
-  // keysView loads the API keys for Settings; a failure shows on the page instead of breaking it.
   const keysView = async (c: Context, extra: Partial<KeysView> = {}): Promise<KeysView> => ({
     keys: await as(c, store.apiKeys).catch((err) => (log.error({ err: String(err) }, "could not load API keys"), undefined)),
     base: publicUrl(),
@@ -82,8 +78,6 @@ export const manageRoutes = (app: Hono) => {
     return settingsView(c);
   });
 
-  // A new key is shown on this response only; only its hash is kept. On the demo the guest makes
-  // keys too, so visitors can try the API; the nightly reset removes them.
   app.post("/manage/settings/keys", async (c) => {
     const v = viewer(c);
     if (!canAdmin(v)) return forbidden(c);

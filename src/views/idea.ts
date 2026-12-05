@@ -1,4 +1,3 @@
-// One idea with its conversation, the form for a new idea, and the staff tools beside it.
 import { html, raw } from "hono/html";
 import { markdown } from "../markdown.js";
 import {

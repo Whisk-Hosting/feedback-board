@@ -18,7 +18,6 @@ import { env, identity, inngest, log } from "./whisk.js";
 
 const app = new Hono();
 
-// Every request: one JSON log line with the request id.
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -38,24 +37,19 @@ app.get("/health", async (c) => {
 app.get("/assets/app.css", (c) => c.body(css, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=3600" }));
 app.get("/assets/app.js", (c) => c.body(js, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600" }));
 
-// On Whisk the edge serves the font from public/fonts (static in whisk.yaml); this covers local runs.
 app.get("/fonts/:file", async (c) => {
   const file = c.req.param("file");
   const data = /^[a-z0-9-]+\.woff2$/.test(file) ? await readFile(`public/fonts/${file}`).catch(() => undefined) : undefined;
   return data ? c.body(new Uint8Array(data), 200, { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" }) : c.notFound();
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
-// The API checks its own keys (api.ts), so it goes ahead of the signed-in check below.
 app.route("/api/v1", api);
 
 demoRoutes(app);
 
-// Every change needs a signed-in person. The platform already signs people in before a private
-// route; this also covers the demo, where every route is public.
 app.use("*", async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "HEAD" || c.req.path.startsWith("/.whisk/") || c.req.path.startsWith("/demo/")) return next();
   if (!signedIn(viewer(c))) return c.req.header("accept")?.includes("json") ? c.json({ error: { code: "SIGN_IN", message: "Sign in first.", fix: "Sign in, then try again." } }, 401) : signIn(c, "/");
@@ -83,7 +77,6 @@ app.onError((err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

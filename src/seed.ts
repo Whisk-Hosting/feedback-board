@@ -1,7 +1,3 @@
-// What a new board starts with: three categories and a lived-in board for a made-up invoicing
-// product, with ideas at every status, votes, comments, staff replies and a changelog. The demo
-// and a new copy start the same. Every sample row is flagged, so Manage, Settings can remove them
-// all at once. Times are relative to now, so the board always looks current.
 import { asSystem, type Tx } from "./db.js";
 import type { Label, Status } from "./model.js";
 
@@ -183,10 +179,9 @@ const sample = async (tx: Tx) => {
   await tx`insert into entries (slug, title, body, label, sample) values ('recurring-invoices', 'Recurring invoices', 'Set any invoice to repeat monthly, quarterly or yearly.', 'new', true)`;
 };
 
-// seed fills an empty board.
 export const seed = (opts: { sample: boolean } = { sample: true }) =>
   asSystem(async (tx) => {
-    // doctor: allow W098 counts every row to see whether the board is empty, as the system
+    // doctor: allow W098
     const [row] = await tx<{ n: number }[]>`select (select count(*) from categories) + (select count(*) from posts) as n`;
     if (Number(row?.n) > 0) return false;
     await addCategories(tx);

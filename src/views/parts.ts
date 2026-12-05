@@ -1,4 +1,3 @@
-// Pieces used on more than one page.
 import { html, raw } from "hono/html";
 import { demoOn } from "../demo.js";
 import { ago, avatarColor, excerpt, initials, labelText, plural, signedIn, statusLabel, type Category, type Label, type Post, type Status, type Viewer } from "../model.js";
@@ -22,8 +21,6 @@ export const message = (title: string, body: string, link?: { href: string; labe
 
 export const empty = (title: string, action?: unknown) => html`<div class="empty">${icon.bulb}<h2>${title}</h2>${action ?? ""}</div>`;
 
-// The vote button. Signed in: a form the script turns into a toggle in place. On the demo,
-// "Look around" first. Otherwise: sign in, then back here.
 export const voteButton = (v: Viewer, p: Pick<Post, "id" | "vote_count">, on: boolean, here: string, big = false) => {
   const inner = html`${icon.up}<span class="n">${p.vote_count}</span>${big ? html`<span class="what">${on ? "Voted" : "Vote"}</span>` : ""}`;
   const label = `${on ? "Remove your vote" : "Vote for this"} (${plural(p.vote_count, "vote")})`;

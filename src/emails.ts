@@ -1,5 +1,3 @@
-// The emails the board sends, as functions from what happened to a message. Plain, short, one
-// button, and a link to stop them.
 import { escape } from "./markdown.js";
 import { labelText, statusLabel, type Entry, type Person, type Post, type Status } from "./model.js";
 import type { Settings } from "./store.js";

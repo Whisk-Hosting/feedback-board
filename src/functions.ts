@@ -1,4 +1,3 @@
-// The board's background functions. Step names match workflows/*.graph.yaml.
 import { demoFunctions } from "./demo.js";
 import { emailFailed, sendEmailNow } from "./events.js";
 import { inngest } from "./whisk.js";

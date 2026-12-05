@@ -1,11 +1,3 @@
-// Demo mode, for the public demo of this example and nothing else (examples/demo-mode.md). With
-// DEMO=1, set only by demo/whisk.yaml:
-// - "Look around" makes the visitor a guest member of staff, with an id of their own kept in the
-//   guest cookie, so they can try everything without signing up;
-// - emails are recorded but never sent (events.ts);
-// - the sample data is put back every night (demoReset, below).
-// Without DEMO=1 none of this runs: the routes answer 404, the cookie is ignored, and who is
-// asking comes only from the platform's X-Whisk-* headers.
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -18,7 +10,6 @@ export const demoOn = () => process.env.DEMO === "1";
 
 const COOKIE = "guest";
 
-// demoViewer is the guest behind a "Look around" cookie, or nobody.
 export const demoViewer = (c: Context): Viewer | undefined => {
   if (!demoOn()) return undefined;
   const id = getCookie(c, COOKIE) ?? "";
@@ -38,7 +29,6 @@ export const demoRoutes = (app: Hono) => {
   });
 };
 
-// resetDemo empties every table this app owns and puts the sample data back.
 export const resetDemo = async () => {
   if (!demoOn()) return { reset: false };
   await asSystem(async (tx) => {
@@ -50,12 +40,11 @@ export const resetDemo = async () => {
   return { reset: true };
 };
 
-// The nightly reset, registered only on the demo (demo/whisk.yaml declares it).
 export const demoFunctions = () =>
   demoOn()
     ? [
         inngest.createFunction({ id: "demo-reset", triggers: [{ cron: "0 3 * * *" }] }, async ({ step }) =>
-          // doctor: allow W042 the reset step's graph is declared in demo/whisk.yaml, the demo's manifest
+          // doctor: allow W042
           step.run("reset", () => resetDemo()),
         ),
       ]

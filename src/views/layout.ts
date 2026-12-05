@@ -12,7 +12,6 @@ import { css } from "./styles.js";
 export type Html = HtmlEscapedString | Promise<HtmlEscapedString>;
 export type Section = "ideas" | "roadmap" | "changelog" | "manage" | "me";
 
-// A hash of the stylesheet and script, so browsers fetch them again whenever they change.
 export const ASSET_VERSION = createHash("sha256").update(css).update(js).digest("hex").slice(0, 10);
 
 type Page = { s: Settings; v: Viewer; title: string; section?: Section; body: Html; here?: string };

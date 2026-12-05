@@ -1,5 +1,3 @@
-// The changelog: public reading, and the staff editor. Publishing an entry moves its linked ideas
-// to Shipped and emails everyone who followed them, once each.
 import type { Context, Hono } from "hono";
 import { createEntry, saveEntry } from "../actions.js";
 import { asSystem } from "../db.js";

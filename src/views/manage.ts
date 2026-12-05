@@ -1,4 +1,3 @@
-// Staff pages: ideas waiting for approval, categories, settings and the emails sent.
 import { html, raw } from "hono/html";
 import { ago, canAdmin, type Category, type Post, type Viewer } from "../model.js";
 import type { ApiKey, Email, Settings } from "../store.js";
@@ -67,7 +66,6 @@ export const categoriesPage = (v: Viewer, cats: readonly Category[], counts: Rea
   </form>`,
   );
 
-// The API keys panel. keys is undefined when they could not be loaded; newKey is shown once.
 export type KeysView = { keys: readonly ApiKey[] | undefined; newKey?: string; base: string; error?: string };
 
 const keysPanel = (k: KeysView, now: Date) => html`

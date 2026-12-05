@@ -1,18 +1,9 @@
-// The API's parts: reading a key from a request, reading and checking JSON bodies and query
-// strings, paging, and the JSON each row becomes. No database and no requests; api.ts loads rows,
-// calls these, and acts on what they answer. Table-tested in test/api.test.ts.
-//
-// Field names follow Canny's API where it has one (details, score, comment_count, internal,
-// post_ids, notify_voters), in snake_case.
 import { isLabel, isSort, isStatus, LABELS, SORTS, STATUSES, labelText, statusLabel, validEmail, type Category, type Comment, type Entry, type Label, type Post, type Sort, type Status, type Viewer } from "./model.js";
 
 export const KEY_PREFIX = "fb_";
 
-// looksLikeKey: "fb_" and 32 base64url characters, as store.createKey makes them.
 export const looksLikeKey = (k: string) => /^fb_[A-Za-z0-9_-]{32}$/.test(k);
 
-// keyFrom finds the key wherever a client put it: Authorization: Bearer <key>, Basic auth with
-// the key as the username, X-Api-Key, or ?token=.
 export const keyFrom = (h: { authorization?: string; xApiKey?: string; token?: string }): string => {
   const auth = (h.authorization ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -25,10 +16,7 @@ export const keyFrom = (h: { authorization?: string; xApiKey?: string; token?: s
   return (h.xApiKey ?? h.token ?? "").trim();
 };
 
-// The viewer an API key acts as: staff, named after the key, never an admin.
 export const keyViewer = (k: { id: number; label: string }): Viewer => ({ kind: "team", userId: `api-key-${k.id}`, email: "", name: k.label, admin: false });
-
-// ----- Errors -----
 
 export type ApiError = { readonly status: 400 | 401 | 403 | 404 | 409 | 422; readonly code: string; readonly message: string; readonly fix: string };
 export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ApiError };
@@ -48,12 +36,9 @@ export const errors = {
   published: { status: 409, code: "ENTRY_PUBLISHED", message: "That entry is already published.", fix: "Nothing to do. PATCH it to change its wording." },
 } as const satisfies Record<string, ApiError>;
 
-// ----- Paging -----
-
 export type Page = { readonly limit: number; readonly offset: number };
 const wholeNumber = (v: string) => (/^\d{1,9}$/.test(v) ? Number(v) : NaN);
 
-// page reads ?limit= (1 to 200, default 50) and ?offset= (default 0).
 export const page = (q: { limit?: string; offset?: string }): Result<Page> => {
   const limit = q.limit === undefined || q.limit === "" ? 50 : wholeNumber(q.limit);
   const offset = q.offset === undefined || q.offset === "" ? 0 : wholeNumber(q.offset);
@@ -62,22 +47,17 @@ export const page = (q: { limit?: string; offset?: string }): Result<Page> => {
   return ok({ limit, offset });
 };
 
-// paginate answers one page of items, how many there are in all, and where the next page starts.
 export const paginate = <T>(items: readonly T[], p: Page) => ({
   items: items.slice(p.offset, p.offset + p.limit),
   total: items.length,
   next_offset: p.offset + p.limit < items.length ? p.offset + p.limit : null,
 });
 
-// ----- Reading requests -----
-
 type Body = Readonly<Record<string, unknown>>;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
 const has = (b: Body, k: string) => b[k] !== undefined;
-// first is the first of several accepted names that the body carries.
 const first = (b: Body, ...keys: string[]) => b[keys.find((k) => has(b, k)) ?? ""];
 
-// categoryFrom finds a category by id or slug; null clears it; leaving it out answers undefined.
 const categoryFrom = (v: unknown, cats: readonly Category[]): Result<number | null | undefined> => {
   if (v === undefined) return ok(undefined);
   if (v === null || v === "") return ok(null);
@@ -87,7 +67,6 @@ const categoryFrom = (v: unknown, cats: readonly Category[]): Result<number | nu
 
 export type IdeaFilter = { readonly status?: Status | "open"; readonly category?: number; readonly q: string; readonly sort: Sort };
 
-// ideaFilter reads ?status=&category=&q=&sort= for the list of ideas.
 export const ideaFilter = (q: { status?: string; category?: string; q?: string; sort?: string }, cats: readonly Category[]): Result<IdeaFilter> => {
   if (q.status && q.status !== "open" && !isStatus(q.status)) return no(400, "STATUS_FILTER_INVALID", `status must be open or one of ${STATUSES.join(", ")}.`, "Send ?status=planned, or leave it out.");
   if (q.sort && !isSort(q.sort)) return no(400, "SORT_INVALID", `sort must be one of ${SORTS.join(", ")}.`, "Send ?sort=top, or leave it out for trending.");
@@ -98,7 +77,6 @@ export const ideaFilter = (q: { status?: string; category?: string; q?: string; 
 
 export type Author = { readonly email: string; readonly name: string };
 
-// authorFrom reads author_email and author_name: the customer something is done for.
 const authorFrom = (b: Body): Result<Author | undefined> => {
   if (!has(b, "author_email")) return ok(undefined);
   const email = str(b.author_email, 254).toLowerCase();
@@ -112,8 +90,6 @@ const titleFrom = (v: unknown): Result<string> => {
 
 export type IdeaInput = { readonly title: string; readonly body: string; readonly category_id: number | null; readonly author?: Author };
 
-// ideaInput reads a new idea: title, details (or body), category (id or slug), and the customer
-// it is posted for, by author_email and author_name.
 export const ideaInput = (b: Body, cats: readonly Category[]): Result<IdeaInput> => {
   const title = titleFrom(b.title);
   if (!title.ok) return title;
@@ -134,8 +110,6 @@ export type IdeaPatch = {
 const bool = (b: Body, k: string): Result<boolean | undefined> =>
   b[k] === undefined || typeof b[k] === "boolean" ? ok(b[k] as boolean | undefined) : no(422, `${k.toUpperCase()}_INVALID`, `${k} must be true or false.`, `Send {"${k}": true}.`);
 
-// ideaPatch reads a change to an idea against the idea as it is. A status change carries an
-// optional note to voters (comment_value) and emails them unless notify_voters is false.
 export const ideaPatch = (b: Body, cats: readonly Category[], post: Pick<Post, "title" | "body" | "category_id" | "status">): Result<IdeaPatch> => {
   const editing = has(b, "title") || has(b, "details") || has(b, "body") || has(b, "category_id") || has(b, "category");
   const title = has(b, "title") ? titleFrom(b.title) : ok(post.title);
@@ -162,8 +136,6 @@ export const ideaPatch = (b: Body, cats: readonly Category[], post: Pick<Post, "
 
 export type CommentInput = { readonly value: string; readonly internal: boolean; readonly author?: Author };
 
-// commentInput reads a comment: its text (value, or body), whether it is an internal staff note,
-// and the customer it is written for, if any. A customer's comment is never internal.
 export const commentInput = (b: Body): Result<CommentInput> => {
   const value = str(first(b, "value", "body"), 5000);
   if (!value) return no(422, "VALUE_REQUIRED", "The comment is empty.", 'Send {"value": "Thanks, we are on it."}.');
@@ -175,13 +147,11 @@ export const commentInput = (b: Body): Result<CommentInput> => {
   return ok({ value, internal: internal.value === true, author: author.value });
 };
 
-// voteInput reads the customer a vote is added for.
 export const voteInput = (b: Body): Result<Author> => {
   const email = str(first(b, "voter_email", "email"), 254).toLowerCase();
   return validEmail(email) ? ok({ email, name: str(first(b, "voter_name", "name"), 120) }) : no(422, "EMAIL_INVALID", "voter_email is not an email address.", 'Send {"voter_email": "ana@example.com", "voter_name": "Ana"}.');
 };
 
-// mergeInput reads the idea a duplicate merges into, which must be another idea.
 export const mergeInput = (b: Body, postId: number): Result<number> => {
   const into = Number(first(b, "into_post_id", "into"));
   if (!Number.isInteger(into) || into <= 0) return no(422, "MERGE_TARGET_INVALID", "into_post_id must be an idea's id.", 'Send {"into_post_id": 12}.');
@@ -190,8 +160,6 @@ export const mergeInput = (b: Body, postId: number): Result<number> => {
 
 export type EntryInput = { readonly title: string; readonly body: string; readonly label: Label; readonly posts: readonly number[]; readonly publish: boolean };
 
-// entryInput reads a changelog entry: title, details (or body), type (new, improved or fixed),
-// post_ids (the ideas it ships) and publish. For a change, what is left out stays as it was.
 export const entryInput = (b: Body, was?: { title: string; body: string; label: Label; posts: readonly number[] }): Result<EntryInput> => {
   const title = has(b, "title") || !was ? str(b.title, 140) : was.title;
   if (!title) return no(422, "TITLE_INVALID", "title is empty.", 'Send {"title": "Dark mode is here"}.');
@@ -211,13 +179,10 @@ export const entryInput = (b: Body, was?: { title: string; body: string; label: 
   });
 };
 
-// categoryInput reads a category's name.
 export const categoryInput = (b: Body): Result<string> => {
   const name = str(b.name, 60);
   return name ? ok(name) : no(422, "NAME_REQUIRED", "name is empty.", 'Send {"name": "Integrations"}.');
 };
-
-// ----- Rows as JSON -----
 
 export const categoryJson = (c: Category) => ({ id: c.id, slug: c.slug, name: c.name, position: c.position });
 
