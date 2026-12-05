@@ -1,6 +1,6 @@
-// The API's pure parts: reading a key from a request, reading and checking JSON bodies and
-// query strings, paging, and the JSON each row becomes. No database and no requests; api.ts
-// loads rows, calls these, and acts on what they answer. Table-tested in test/api.test.ts.
+// The API's parts: reading a key from a request, reading and checking JSON bodies and query
+// strings, paging, and the JSON each row becomes. No database and no requests; api.ts loads rows,
+// calls these, and acts on what they answer. Table-tested in test/api.test.ts.
 //
 // Field names follow Canny's API where it has one (details, score, comment_count, internal,
 // post_ids, notify_voters), in snake_case.

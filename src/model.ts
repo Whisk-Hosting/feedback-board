@@ -1,6 +1,6 @@
-// Pure decisions about the board: statuses, who may do what, ordering, similar ideas, who hears
-// about a change. No database and no requests: routes load rows, call these, then render or
-// store what comes back. Everything here is table-tested in test/model.test.ts.
+// Decisions about the board: statuses, who may do what, ordering, similar ideas, who hears about a
+// change. No database and no requests: routes load rows, call these, then render or store what
+// comes back. Everything here is table-tested in test/model.test.ts.
 
 export const STATUSES = ["review", "planned", "progress", "shipped", "closed"] as const;
 export type Status = (typeof STATUSES)[number];
